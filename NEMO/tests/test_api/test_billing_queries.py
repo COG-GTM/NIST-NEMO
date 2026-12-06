@@ -91,9 +91,11 @@ class BillingAPIQueryCountTestCase(NEMOTestCaseMixin, TestCase):
             )
 
     def get_billing(self):
-        today = timezone.localdate().strftime("%m/%d/%Y")
+        today = timezone.localdate()
+        # window starts yesterday so items created just before midnight are still included
+        start, end = (today - timedelta(days=1)).strftime("%m/%d/%Y"), today.strftime("%m/%d/%Y")
         with CaptureQueriesContext(connection) as queries:
-            response = self.client.get("/api/billing/", {"start": today, "end": today})
+            response = self.client.get("/api/billing/", {"start": start, "end": end})
         self.assertEqual(response.status_code, 200)
         return response.data, len(queries)
 
@@ -111,8 +113,19 @@ class BillingAPIQueryCountTestCase(NEMOTestCaseMixin, TestCase):
         data, queries_for_five = self.get_billing()
         self.assertEqual(len(data), 30)
         self.assertEqual(queries_for_one, queries_for_five)
+        models = {
+            "tool_usage": UsageEvent,
+            "area_access": AreaAccessRecord,
+            "missed_reservation": Reservation,
+            "staff_charge": StaffCharge,
+            "consumable": ConsumableWithdraw,
+            "training_session": TrainingSession,
+        }
         for item in data:
-            self.assertIsNotNone(item["validated_by"])
-            self.assertIsNotNone(item["waived_by"])
-        area_details = {item["details"] for item in data if item["type"] == "area_access"}
-        self.assertTrue(all(detail.startswith("Area accessed by ") for detail in area_details))
+            record = models[item["type"]].objects.get(pk=item["item_id"])
+            self.assertEqual(item["validated_by"], record.validated_by.username)
+            self.assertEqual(item["waived_by"], record.waived_by.username)
+            if item["type"] == "area_access":
+                self.assertEqual(
+                    item["details"], f"Area accessed by {record.staff_charge.staff_member} on user's behalf"
+                )
