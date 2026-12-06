@@ -100,7 +100,9 @@ def get_billing_charges(request_params: Dict) -> List[BillableItem]:
 
 
 def get_usage_events_for_billing(billing_form: BillingFilterForm) -> List[BillableItem]:
-    queryset = UsageEvent.objects.filter().prefetch_related("project", "project__account", "user", "operator", "tool")
+    queryset = UsageEvent.objects.filter().prefetch_related(
+        "project", "project__account", "user", "operator", "tool", "validated_by", "waived_by"
+    )
     start, end = billing_form.get_start_date(), billing_form.get_end_date()
     queryset = queryset.filter(end__gte=start, end__lte=end)
     if billing_form.get_account_id():
@@ -119,7 +121,11 @@ def get_usage_events_for_billing(billing_form: BillingFilterForm) -> List[Billab
 
 
 def get_area_access_for_billing(billing_form: BillingFilterForm) -> List[BillableItem]:
-    queryset = AreaAccessRecord.objects.filter().prefetch_related("project", "project__account", "customer", "area")
+    queryset = (
+        AreaAccessRecord.objects.filter()
+        .select_related("staff_charge__staff_member")
+        .prefetch_related("project", "project__account", "customer", "area", "validated_by", "waived_by")
+    )
     start, end = billing_form.get_start_date(), billing_form.get_end_date()
     queryset = queryset.filter(end__gte=start, end__lte=end)
     if billing_form.get_account_id():
@@ -139,7 +145,7 @@ def get_area_access_for_billing(billing_form: BillingFilterForm) -> List[Billabl
 
 def get_missed_reservations_for_billing(billing_form: BillingFilterForm) -> List[BillableItem]:
     queryset = Reservation.objects.filter(missed=True).prefetch_related(
-        "project", "project__account", "user", "area", "tool"
+        "project", "project__account", "user", "area", "tool", "validated_by", "waived_by"
     )
     start, end = billing_form.get_start_date(), billing_form.get_end_date()
     queryset = queryset.filter(end__gte=start, end__lte=end)
@@ -159,7 +165,9 @@ def get_missed_reservations_for_billing(billing_form: BillingFilterForm) -> List
 
 
 def get_staff_charges_for_billing(billing_form: BillingFilterForm) -> List[BillableItem]:
-    queryset = StaffCharge.objects.filter().prefetch_related("project", "project__account", "customer", "staff_member")
+    queryset = StaffCharge.objects.filter().prefetch_related(
+        "project", "project__account", "customer", "staff_member", "validated_by", "waived_by"
+    )
     start, end = billing_form.get_start_date(), billing_form.get_end_date()
     queryset = queryset.filter(end__gte=start, end__lte=end)
     if billing_form.get_account_id():
@@ -179,7 +187,7 @@ def get_staff_charges_for_billing(billing_form: BillingFilterForm) -> List[Billa
 
 def get_consumables_for_billing(billing_form: BillingFilterForm) -> List[BillableItem]:
     queryset = ConsumableWithdraw.objects.filter().prefetch_related(
-        "project", "project__account", "customer", "merchant", "consumable"
+        "project", "project__account", "customer", "merchant", "consumable", "validated_by", "waived_by"
     )
     start, end = billing_form.get_start_date(), billing_form.get_end_date()
     queryset = queryset.filter(date__gte=start, date__lte=end)
@@ -200,7 +208,7 @@ def get_consumables_for_billing(billing_form: BillingFilterForm) -> List[Billabl
 
 def get_training_sessions_for_billing(billing_form: BillingFilterForm) -> List[BillableItem]:
     queryset = TrainingSession.objects.filter().prefetch_related(
-        "project", "project__account", "trainer", "trainee", "tool"
+        "project", "project__account", "trainer", "trainee", "tool", "validated_by", "waived_by"
     )
     start, end = billing_form.get_start_date(), billing_form.get_end_date()
     queryset = queryset.filter(date__gte=start, date__lte=end)
